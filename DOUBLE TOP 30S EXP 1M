@@ -1,0 +1,225 @@
+
+instrument {
+    name = "QMS DOUBLE TOP SUPPORT RESISTANCE 5S",
+    short_name = "QMS DOUBLE TOP 5S",
+    overlay = true,
+    icon = "indicators:Fractal"
+}
+
+--------------------------------------------------
+-- CONFIGURACOES
+--------------------------------------------------
+
+distancia = input(
+    20,
+    "Distancia entre topos",
+    input.integer,
+    5
+)
+
+tolerancia = input(
+    0.15,
+    "Tolerancia entre topos (%)",
+    input.double,
+    0.01
+)
+
+profundidade = input(
+    0.10,
+    "Profundidade minima (%)",
+    input.double,
+    0.01
+)
+
+--------------------------------------------------
+-- CONFIGURACAO DA TENDENCIA
+--------------------------------------------------
+
+periodo_ema_rapida = input(
+    9,
+    "EMA rapida",
+    input.integer,
+    1
+)
+
+periodo_ema_lenta = input(
+    21,
+    "EMA lenta",
+    input.integer,
+    1
+)
+
+--------------------------------------------------
+-- CORES
+--------------------------------------------------
+
+input_group {
+    "Resistencia",
+
+    cor_resistencia = input {
+        default = "#FF3030",
+        type = input.color
+    }
+}
+
+input_group {
+    "Suporte",
+
+    cor_suporte = input {
+        default = "#2196FF",
+        type = input.color
+    }
+}
+
+--------------------------------------------------
+-- CALCULO DAS MEDIAS
+--------------------------------------------------
+
+ema_rapida = ema(
+    close,
+    periodo_ema_rapida
+)
+
+ema_lenta = ema(
+    close,
+    periodo_ema_lenta
+)
+
+--------------------------------------------------
+-- FILTRO DE TENDENCIA DE BAIXA
+--------------------------------------------------
+
+tendencia_baixa =
+    ema_rapida < ema_lenta and
+    ema_rapida < ema_rapida[1] and
+    ema_lenta <= ema_lenta[1]
+
+--------------------------------------------------
+-- IDENTIFICACAO DO SEGUNDO TOPO
+--------------------------------------------------
+
+pivo_superior =
+    high[2] > high[1] and
+    high[2] >= high[3]
+
+--------------------------------------------------
+-- IDENTIFICACAO DO TOPO ANTERIOR
+--------------------------------------------------
+
+topo_anterior =
+    highest(high[3], distancia)
+
+--------------------------------------------------
+-- IDENTIFICACAO DO FUNDO INTERMEDIARIO
+--------------------------------------------------
+
+fundo_intermediario =
+    lowest(low[3], distancia)
+
+--------------------------------------------------
+-- COMPARACAO DOS TOPOS
+--------------------------------------------------
+
+diferenca_topos =
+    topo_anterior > 0 and
+    abs(high[2] - topo_anterior) /
+    topo_anterior * 100 or 100
+
+topos_semelhantes =
+    diferenca_topos <= tolerancia
+
+--------------------------------------------------
+-- PROFUNDIDADE DO PADRAO
+--------------------------------------------------
+
+profundidade_real =
+    topo_anterior > 0 and
+    (topo_anterior - fundo_intermediario) /
+    topo_anterior * 100 or 0
+
+fundo_valido =
+    profundidade_real >= profundidade
+
+--------------------------------------------------
+-- REJEICAO DO SEGUNDO TOPO
+--------------------------------------------------
+
+rejeicao_topo =
+    close[2] < high[2]
+
+--------------------------------------------------
+-- CONFIRMACAO VENDEDORA
+--------------------------------------------------
+
+confirmacao =
+    close < close[1]
+
+--------------------------------------------------
+-- PADRAO FINAL
+-- EXCLUSIVAMENTE EM TENDENCIA DE BAIXA
+--------------------------------------------------
+
+topo_duplo =
+    tendencia_baixa and
+    pivo_superior and
+    topos_semelhantes and
+    fundo_valido and
+    rejeicao_topo and
+    confirmacao
+
+--------------------------------------------------
+-- CALCULO DOS NIVEIS
+--------------------------------------------------
+
+resistencia =
+    (topo_anterior + high[2]) / 2
+
+suporte =
+    fundo_intermediario
+
+--------------------------------------------------
+-- NIVEIS CONDICIONAIS
+--------------------------------------------------
+
+nivel_resistencia =
+    topo_duplo and resistencia or nil
+
+nivel_suporte =
+    topo_duplo and suporte or nil
+
+--------------------------------------------------
+-- DESENHO DA RESISTENCIA
+--------------------------------------------------
+
+plot(
+    nivel_resistencia,
+    "RESISTENCIA TOPO DUPLO",
+    cor_resistencia,
+    3
+)
+
+--------------------------------------------------
+-- DESENHO DO SUPORTE
+--------------------------------------------------
+
+plot(
+    nivel_suporte,
+    "SUPORTE TOPO DUPLO",
+    cor_suporte,
+    3
+)
+
+--------------------------------------------------
+-- MARCACAO DO TOPO DUPLO
+--------------------------------------------------
+
+plot_shape(
+    topo_duplo,
+    "TOPO DUPLO BAIXISTA",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_resistencia,
+    shape_location.abovebar,
+    0,
+    "DT"
+)
